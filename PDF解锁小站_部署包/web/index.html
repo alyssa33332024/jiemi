@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF 解锁小站</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --line:#e3e6eb; --text:#1b1f24; --muted:#6b7280;
+    --brand:#2f6fed; --brand-dark:#1f56c9; --ok:#12855a; --okbg:#e7f6ef;
+    --warn:#8a5d00; --warnbg:#fdf4e3; --err:#b3261e; --errbg:#fdeceb; --gray:#5b6472; --graybg:#eef0f3;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:15px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;}
+  .wrap{max-width:940px;margin:0 auto;padding:34px 20px 70px}
+  h1{font-size:24px;margin:0 0 6px;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:13.5px;margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+        box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .drop{margin:20px;padding:42px 24px;border:2px dashed #cfd6e0;border-radius:12px;
+        text-align:center;transition:.18s;cursor:pointer;background:#fbfcfe}
+  .drop:hover,.drop.over{border-color:var(--brand);background:#f2f7ff}
+  .drop svg{width:40px;height:40px;margin-bottom:10px;color:var(--brand);opacity:.9}
+  .drop .big{font-size:16px;font-weight:600;margin-bottom:6px}
+  .drop .hint{color:var(--muted);font-size:13px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:18px}
+  button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--text);
+         padding:9px 16px;border-radius:9px;cursor:pointer;transition:.15s}
+  button:hover{border-color:#b9c2cf;background:#fafbfc}
+  button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  button.primary:hover{background:var(--brand-dark);border-color:var(--brand-dark)}
+  button.primary:disabled{background:#b8c6e6;border-color:#b8c6e6;cursor:not-allowed}
+  button.ghost{border-color:transparent;color:var(--muted)}
+  .bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:0 20px 18px}
+  .bar label{font-size:13.5px;color:var(--muted);white-space:nowrap}
+  input[type=text]{font:inherit;padding:8px 12px;border:1px solid var(--line);
+                   border-radius:9px;width:230px;outline:none}
+  input[type=text]:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(47,111,237,.12)}
+  .stat{padding:0 20px 18px;color:var(--muted);font-size:13.5px}
+  .stat b{color:var(--text)}
+  .stat a{color:var(--brand);text-decoration:none}
+  .stat a:hover{text-decoration:underline}
+  .list{border-top:1px solid var(--line);max-height:470px;overflow:auto;display:none}
+  .item{display:flex;gap:12px;align-items:flex-start;padding:11px 20px;border-bottom:1px solid #f0f2f5}
+  .item:last-child{border-bottom:none}
+  .pill{flex:0 0 auto;font-size:12px;font-weight:600;padding:3px 9px;border-radius:20px;margin-top:2px}
+  .p-ok{color:var(--ok);background:var(--okbg)}
+  .p-skip{color:var(--warn);background:var(--warnbg)}
+  .p-fail{color:var(--err);background:var(--errbg)}
+  .p-gray{color:var(--gray);background:var(--graybg)}
+  .meta{flex:1;min-width:0}
+  .fname{font-size:13.5px;word-break:break-all}
+  .fmsg{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .dl{font-size:13px;color:var(--brand);text-decoration:none;white-space:nowrap;margin-top:2px}
+  .dl:hover{text-decoration:underline}
+  .foot{text-align:center;color:#9aa3af;font-size:12px;margin-top:22px;line-height:1.9}
+  .spinner{display:none;width:15px;height:15px;border:2px solid #dfe5ee;border-top-color:var(--brand);
+           border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:8px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .err{color:var(--err)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>PDF 解锁小站</h1>
+  <div class="sub">批量去掉 PDF 的打开密码 · 支持整个文件夹 · 文字与书签保留</div>
+
+  <div class="card">
+    <div class="drop" id="drop">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <path d="M7 10l5-5 5 5"/><path d="M12 5v12"/>
+      </svg>
+      <div class="big">把 PDF 拖到这里，或点击选择</div>
+      <div class="hint">支持多选；也可直接拖入文件夹，或点「选择文件夹」按目录批量上传</div>
+      <div class="row">
+        <button id="pickFiles" type="button">选择文件</button>
+        <button id="pickDir" type="button">选择文件夹</button>
+      </div>
+    </div>
+
+    <div class="bar">
+      <label for="pw">打开密码</label>
+      <input id="pw" type="text" placeholder="输入 PDF 的打开密码" spellcheck="false" autocomplete="off">
+      <button class="primary" id="go" type="button" disabled>开始解密</button>
+      <button class="ghost" id="clear" type="button">清空</button>
+    </div>
+
+    <div class="stat" id="stat"></div>
+    <div class="list" id="list"></div>
+  </div>
+
+  <div class="foot" id="foot"></div>
+</div>
+
+<input type="file" id="fileInput" accept=".pdf,application/pdf" multiple hidden>
+<input type="file" id="dirInput" webkitdirectory directory multiple hidden>
+
+<script src="/config.js" onerror=""></script>
+<script>
+const CFG = window.PDFUNLOCK_CONFIG || {};
+const API = (CFG.apiBase || '').replace(/\/+$/, '');
+const DEF_PW = CFG.defaultPassword || '';
+
+const drop=document.getElementById('drop'), fileInput=document.getElementById('fileInput'),
+      dirInput=document.getElementById('dirInput'), goBtn=document.getElementById('go'),
+      clearBtn=document.getElementById('clear'), stat=document.getElementById('stat'),
+      list=document.getElementById('list'), pw=document.getElementById('pw'),
+      foot=document.getElementById('foot');
+
+if(DEF_PW){ pw.value = DEF_PW; }
+if(!pw.value){ pw.placeholder = '输入 PDF 的打开密码'; }
+
+foot.textContent = CFG.privacyNote || '所有文件仅在处理期间暂存，处理完成后自动清理。';
+
+let pending = [];          // [{file, rel}]
+let lastToken = null;
+
+const esc = s => (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtSize = n => !n ? '' : (n >= 1048576 ? (n/1048576).toFixed(1)+' MB' : Math.max(1,Math.round(n/1024))+' KB');
+const isPdf = p => /\.pdf$/i.test(p.rel || p.file.name);
+
+function addFiles(items){
+  for(const it of items){ if(it && it.file && it.file.name) pending.push(it); }
+  lastToken = null;
+  renderPending();
+}
+
+function renderPending(){
+  const pdfs = pending.filter(isPdf);
+  goBtn.disabled = pdfs.length === 0;
+  if(!pending.length){
+    stat.innerHTML = '';
+    list.style.display = 'none'; list.innerHTML = '';
+    return;
+  }
+  const total = pdfs.reduce((s,p)=>s+p.file.size, 0);
+  stat.innerHTML = `已选 <b>${pending.length}</b> 个文件，其中 <b>${pdfs.length}</b> 个 PDF`
+    + (total ? `（共 ${fmtSize(total)}）` : '')
+    + (pdfs.length ? '' : '，没有可处理的 PDF');
+  list.style.display = 'block';
+  list.innerHTML = pending.slice(0,8).map(p=>{
+    const ok = isPdf(p);
+    return `<div class="item"><span class="pill ${ok?'p-gray':'p-gray'}">${ok?'待处理':'忽略'}</span>
+      <div class="meta"><div class="fname">${esc(p.rel||p.file.name)}</div>
+      <div class="fmsg">${fmtSize(p.file.size)}</div></div></div>`;
+  }).join('')
+  + (pending.length>8 ? `<div class="item"><div class="meta"><div class="fmsg">… 还有 ${pending.length-8} 个文件</div></div></div>` : '');
+}
+
+document.getElementById('pickFiles').onclick = e => { e.stopPropagation(); fileInput.click(); };
+document.getElementById('pickDir').onclick   = e => { e.stopPropagation(); dirInput.click(); };
+drop.onclick = () => fileInput.click();
+
+fileInput.onchange = () => {
+  addFiles([...fileInput.files].map(f => ({file:f, rel:f.name})));
+  fileInput.value = '';
+};
+dirInput.onchange = () => {
+  addFiles([...dirInput.files].map(f => ({file:f, rel:f.webkitRelativePath || f.name})));
+  dirInput.value = '';
+};
+
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', async e => {
+  e.preventDefault(); drop.classList.remove('over');
+  const out = [];
+  const entries = [...e.dataTransfer.items]
+      .map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if(entries.length){
+    for(const en of entries) await walkEntry(en, '', out);
+    addFiles(out);
+  }else{
+    addFiles([...e.dataTransfer.files].map(f => ({file:f, rel:f.name})));
+  }
+});
+
+function walkEntry(entry, path, out){
+  return new Promise(res => {
+    const full = path ? path + '/' + entry.name : entry.name;
+    if(entry.isFile){
+      entry.file(f => { out.push({file:f, rel:full}); res(); }, () => res());
+    }else if(entry.isDirectory){
+      const reader = entry.createReader(), all = [];
+      const next = () => reader.readEntries(async ents => {
+        if(!ents.length){
+          for(const en of all) await walkEntry(en, full, out);
+          res(); return;
+        }
+        all.push(...ents); next();
+      }, () => res());
+      next();
+    }else res();
+  });
+}
+
+clearBtn.onclick = () => { pending = []; lastToken = null; renderPending(); };
+
+goBtn.onclick = async () => {
+  const pdfs = pending.filter(isPdf);
+  if(!pdfs.length) return;
+  if(!pw.value.trim()){ stat.innerHTML = '<span class="err">请先填写 PDF 的打开密码。</span>'; pw.focus(); return; }
+
+  goBtn.disabled = true; goBtn.textContent = '处理中…';
+  const token = await processBatch(pdfs);
+  goBtn.textContent = '开始解密'; goBtn.disabled = false;
+  lastToken = token;
+};
+
+async function processBatch(pdfs){
+  // 分批上传：每批最多 60 个文件或 150 MB，避免单请求过大
+  const MAX_FILES = 60, MAX_BYTES = 150 * 1024 * 1024;
+  let batch = [], bytes = 0, token = null, items = [], done = 0;
+
+  const flush = async () => {
+    if(!batch.length) return;
+    stat.innerHTML = `<span class="spinner" style="display:inline-block"></span>正在解密 ${done+1}–${done+batch.length} / ${pdfs.length}，请稍候…`;
+    const fd = new FormData();
+    fd.append('password', pw.value.trim());
+    batch.forEach(b => fd.append('files', b.file, b.rel));
+    let resp;
+    try{
+      resp = await fetch(API + '/api/decrypt', {method:'POST', body:fd});
+    }catch(err){
+      throw new Error('连不上后端服务（' + (API||'当前域名') + '）：' + err.message);
+    }
+    if(!resp.ok){
+      const text = await resp.text();
+      let msg = text;
+      try{ msg = JSON.parse(text).error || text; }catch(_){}
+      throw new Error('服务器返回 ' + resp.status + '：' + msg.slice(0,120));
+    }
+    const j = await resp.json();
+    token = j.token;
+    items = items.concat(j.items);
+    done += batch.length;
+    batch = []; bytes = 0;
+  };
+
+  try{
+    for(const p of pdfs){
+      batch.push(p); bytes += p.file.size;
+      if(batch.length >= MAX_FILES || bytes >= MAX_BYTES) await flush();
+    }
+    await flush();
+  }catch(err){
+    stat.innerHTML = `<span class="err">出错了：${esc(err.message || String(err))}</span>`;
+    if(items.length) renderResult(items, token);   // 已成功的部分照样可下载
+    return token;
+  }
+  renderResult(items, token);
+  return token;
+}
+
+function renderResult(items, token){
+  const ok   = items.filter(i => i.status === 'ok').length;
+  const skip = items.filter(i => i.status === 'no_password').length;
+  const fail = items.filter(i => i.status === 'fail').length;
+
+  let head = `处理完成：成功 <b>${ok}</b> 个，跳过 <b>${skip}</b> 个（本身没有密码），失败 <b>${fail}</b> 个`;
+  if(ok) head += ` &nbsp;·&nbsp; <a href="${API}/api/zip/${token}">打包下载全部（ZIP）</a>`;
+  stat.innerHTML = head;
+
+  const MAP = {ok:['p-ok','成功'], no_password:['p-skip','跳过'], fail:['p-fail','失败'], ignored:['p-gray','忽略']};
+  let okSeen = 0;
+  list.style.display = 'block';
+  list.innerHTML = items.map(it => {
+    const [cls, txt] = MAP[it.status] || ['p-gray', it.status];
+    let dl = '';
+    if(it.status === 'ok'){
+      const idx = okSeen++;
+      dl = `<a class="dl" href="${API}/api/download/${token}/${idx}">下载</a>`;
+    }
+    return `<div class="item"><span class="pill ${cls}">${txt}</span>
+      <div class="meta"><div class="fname">${esc(it.name)}</div>
+      <div class="fmsg">${esc(it.msg || '')}</div></div>${dl}</div>`;
+  }).join('');
+}
+
+renderPending();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: pdf-unlock
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn pdf_unlock_app:app --bind 0.0.0.0:$PORT --timeout 300 --workers 1 --threads 8
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+      - key: PDF_UNLOCK_MAX_MB
+        value: "200"
+      - key: PDF_UNLOCK_TTL
+        value: "3600"
+      - key: PDF_UNLOCK_ORIGIN
+        value: "*"
